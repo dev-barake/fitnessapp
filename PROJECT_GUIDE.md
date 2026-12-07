@@ -1,125 +1,66 @@
-# Pulse Fitness Project Guide
+# Pulse Fitness project guide
 
-## App startup
+## App structure
 
-- `lib/main.dart` registers `FitnessController` with GetX and starts `FitnessApp`.
-- `lib/app.dart` creates the `GetMaterialApp`, applies light/dark themes, and opens `MainScreen`.
-- `lib/core/theme/app_theme.dart` contains the app colors and both theme definitions.
+Pulse Fitness is a Flutter/GetX fitness dashboard with four tabs:
 
-## Main navigation
+- `HomeScreen`: daily rings, summary cards, weekly chart, and recent activity.
+- `ActivityScreen`: detailed view of shared daily totals.
+- `WorkoutsScreen`: walking, running, cycling, and strength-training entry points.
+- `ProfileScreen`: theme and profile preference placeholders.
 
-### `MainScreen`
+`FitnessController` is the shared state layer. It owns the active workout, GPS trace, pedometer steps, calorie estimate, selected workout area, and completed session history.
 
-File: `lib/screens/main_screen.dart`
+## Current workout flow
 
-This is the app shell. It:
+1. The user chooses a workout category.
+2. `WorkoutSetupScreen` collects a time or distance target. Strength training is time-based.
+3. Outdoor workouts request location permission and obtain the current starting area.
+4. `WorkoutSessionScreen` starts the timer. Walking reads steps from `pedometer`; outdoor routes read position updates from the `location` package.
+5. The route is drawn with `flutter_map` over OpenStreetMap raster tiles. `flutter_map_location_marker` renders the live device marker, `latlong2` stores coordinates and measures distance, and a `PolylineLayer` draws the route.
+6. `http` calls Nominatim reverse geocoding once when the starting area is selected so the UI can show a readable area name.
+7. Finishing creates a `WorkoutRecord`. Home and Activity rebuild from the same controller totals.
 
-- Holds the four main pages in an `IndexedStack`.
-- Reads `selectedIndex` from the controller to choose the visible page.
-- Shows the bottom navigation bar.
-- Sends taps to `FitnessController.changePage()`.
+Calories are estimates using MET values and the configured 70 kg user weight. They are progress estimates, not medical measurements.
 
-The `IndexedStack` keeps the pages alive while the user changes tabs.
+## OpenStreetMap usage
 
-## Pages
+The map uses the official HTTPS tile URL:
 
-### Home page
+```text
+https://tile.openstreetmap.org/{z}/{x}/{y}.png
+```
 
-File: `lib/screens/home_screen.dart`
+The map includes visible `OpenStreetMap contributors` attribution and identifies the app with the `com.example.fitness` User-Agent package name. The app does not use a Google Maps key.
 
-Shows a daily fitness summary:
+OpenStreetMap’s public tile service is best-effort and capacity-limited. The app must not bulk-download tiles, disable caching headers, or use the service for high-volume production traffic. For a public release with significant usage, use a dedicated OSM-derived tile provider or self-host tiles. See the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 
-- Greeting and current date.
-- Activity rings for steps, active minutes, calories, and distance.
-- Four statistic cards.
-- A seven-day activity chart.
-- Two recent activity items.
+Nominatim is used only for one reverse-geocoding request when a workout area is selected. If the app grows, move geocoding behind a service with an explicit usage policy and rate limiting.
 
-The date is created by `_today(
-    selectedColor: Color(alpha: 1.0000, red: 0.3294, green: 0.4706, blue: 1.0000, colorSpace: ColorSpace.sRGB)
-    contentPadding: EdgeInsets.zero
-    onTap: Closure: () => void
-DecoratedBox: DecoratedBox
-    bg: BoxDecoration(color: Color(alpha: 1.0000, red: 0.1059, green: 0.1255, blue: 0.1882, colorSpace: ColorSpace.sRGB), borderRadius: BorderRadius.circular(17.0))
-        color: Color(alpha: 1.0000, red: 0.1059, green: 0.1255, blue: 0.1882, colorSpace: ColorSpace.sRGB)
-        borderRadius: BorderRadius.circular(17.0)
-════════════════════════════════════════════════════════════════════════════════
-I/Choreographer(23164): Skipped 389 frames!  The application may be doing too much work on its main thread.
-D/IMGGralloc(23164): Gralloc Register  w:540, h:1148, f:0x101, usage:0xb00, ui64Stamp:149243, sSize:2506752, line = 2451
-D/IMGGralloc(23164): Gralloc Register  w:540, h:1208, f:0x101, usage:0xb00, ui64Stamp:149246, sSize:2646016, line = 2451
-D/os.LiceInfo(23164): instance successfully. com.transsion.message.bank.v1.MessageBankLice@24c099f from com.transsion.message.bank.IMessageBankLice
-D/IMGGralloc(23164): Gralloc Register  w:540, h:1148, f:0x101, usage:0xb00, ui64Stamp:149301, sSize:2506752, line = 2451)`. The rings use `ActivityRingsPainter`, while the cards and activity rows use reusable widgets.
+## Packages and their roles
 
-### Activity page
+- `get`: dependency injection, observable state, navigation, and theme switching.
+- `flutter_map`: map camera, OSM tile layer, markers, and polylines.
+- `flutter_map_location_marker`: current-location marker and heading layer.
+- `latlong2`: geographic coordinates and distance calculations.
+- `location`: permission checks, current location, and live position stream.
+- `http`: Nominatim reverse-geocoding request.
+- `flutter_polyline_points`: retained as an adapter for future encoded routes from a compatible routing provider. The live OSM trace uses raw GPS points and does not call Google routing APIs.
+- `geolocator`: still required by `flutter_map_location_marker` for its default location stream.
+- `pedometer`: walking step events.
+- `fl_chart`: weekly activity chart.
+- `shared_preferences`, `get_storage`, `sqflite`: available persistence options; session history is currently held in memory.
+- `health`: available for future Health Connect/Apple Health sync.
+- `flutter_local_notifications`: available for future workout and goal reminders.
+- Other installed packages support future profile, sharing, calendar, device, and connectivity features.
 
-File: `lib/screens/activity_screen.dart`
+## Permissions
 
-Provides a closer look at today’s progress:
+Android and iOS location permissions are declared. Foreground location is requested only when an outdoor workout starts. Background tracking is not enabled yet; adding it would require a separate product decision, foreground-service notification, platform review, and updated privacy disclosures.
 
-- Current step count and progress bar.
-- Distance, calories, and active-minute cards.
-- Weekly activity chart.
+## Known limitations and next phases
 
-It uses the same controller values as the Home page, so both pages show the same fitness data.
-
-### Workouts page
-
-File: `lib/screens/workouts_screen.dart`
-
-Lists workout options:
-
-- A “Ready to move?” introduction card.
-- Walking, running, strength training, and cycling categories.
-- Recent workouts.
-
-The “Start workout” button currently only displays a “Coming soon” snackbar. Workout tracking is not implemented yet.
-
-### Profile page
-
-File: `lib/screens/profile_screen.dart`
-
-Shows profile and preferences:
-
-- Basic profile information.
-- Weight, height, and daily step goal rows.
-- Dark-mode switch.
-- Notification and About rows.
-
-Most profile values are placeholders. The dark-mode switch calls `FitnessController.toggleTheme()`.
-
-## Controller
-
-File: `lib/controllers/fitness_controller.dart`
-
-`FitnessController` stores shared app state:
-
-- `selectedIndex`: current navigation tab.
-- `isDark`: current theme preference.
-- Steps, goals, calories, active minutes, and distance values.
-- `changePage()`: changes the selected tab.
-- `toggleTheme()`: changes the theme state and asks GetX to change the theme mode.
-
-The fitness values are currently hardcoded; there is no database, sensor, or saved-user-data connection yet.
-
-## Reusable widgets
-
-File: `lib/widgets/common_widgets.dart`
-
-- `PageHeading`: title and subtitle used by inner pages.
-- `SectionTitle`: section heading with an optional action label.
-- `RingLegend`: label and color marker for activity rings.
-- `StatCard`: metric card with an icon, value, unit, and progress bar.
-- `ActivityTile`: row for a recent activity.
-- `WorkoutCategory`: row for a workout type.
-- `ProfileTile`: row for profile and settings items.
-
-## Charts and drawing
-
-- `lib/widgets/activity_rings_painter.dart` draws the four circular progress rings with a `CustomPainter`.
-- `lib/widgets/weekly_activity_chart.dart` builds the seven-day bar chart using `fl_chart`.
-
-## Current limitations
-
-- Fitness values are sample data.
-- Workout tracking, notifications, profile editing, and history are placeholders.
-- Theme state is held in memory only and resets when the app restarts.
+- Session history and user settings are not persisted yet.
+- GPS smoothing, pause/resume, route recovery, and background tracking are future work.
+- “Other runners nearby” needs a backend, authenticated accounts, consent, coarse-location sharing, abuse controls, and a privacy/safety review. It should not expose precise live locations directly from devices.
+- `flutter_polyline_points` can support a future encoded-route adapter, but OSM map display and live route tracking do not require Google APIs.
