@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
@@ -21,10 +22,10 @@ class ActivityRingsPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
 
     final rings = [
-      _Ring(112, AppTheme.primary, stepsProgress),
-      _Ring(91, AppTheme.green, minutesProgress),
-      _Ring(70, AppTheme.orange, caloriesProgress),
-      _Ring(49, AppTheme.purple, distanceProgress),
+      _Ring(122, AppTheme.primary, stepsProgress),
+      _Ring(101, AppTheme.green, minutesProgress),
+      _Ring(80, AppTheme.orange, caloriesProgress),
+      _Ring(59, AppTheme.purple, distanceProgress),
     ];
 
     for (final ring in rings) {
