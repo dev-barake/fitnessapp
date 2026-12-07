@@ -1,6 +1,7 @@
 //import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
+
 import 'controllers/fitness_controller.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/main_screen.dart';
