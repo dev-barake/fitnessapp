@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../controllers/fitness_controller.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import 'workout_setup_screen.dart';
 
 class WorkoutsScreen extends StatelessWidget {
   const WorkoutsScreen({super.key});
 
+  void _open(WorkoutType type) => Get.to(() => WorkoutSetupScreen(type: type));
+
   @override
   Widget build(BuildContext context) {
+    final controller = Get.find<FitnessController>();
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -19,15 +24,12 @@ class WorkoutsScreen extends StatelessWidget {
             subtitle: 'Move better. Get stronger.',
           ),
           const SizedBox(height: 25),
-
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [Color(0xFF5478FF), Color(0xFF845BFF)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(25),
             ),
@@ -46,72 +48,71 @@ class WorkoutsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 7),
                 const Text(
-                  'Choose an activity and start working towards your goals.',
+                  'Choose an activity, set a target, and start tracking.',
                   style: TextStyle(color: Colors.white70, fontSize: 13),
                 ),
                 const SizedBox(height: 18),
                 FilledButton(
-                  onPressed: () {
-                    Get.snackbar(
-                      'Coming soon',
-                      'Workout tracking will be added in the next stage.',
-                    );
-                  },
+                  onPressed: () => _open(WorkoutType.walking),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: AppTheme.primary,
                   ),
-                  child: const Text('Start workout'),
+                  child: const Text('Start walking'),
                 ),
               ],
             ),
           ),
-
           const SizedBox(height: 28),
           sectionTitle(context, 'Workout categories', 'EXPLORE'),
           const SizedBox(height: 15),
-
-          const WorkoutCategory(
-            icon: Icons.directions_walk_rounded,
-            title: 'Walking',
-            subtitle: 'Track your outdoor walks',
+          _Category(
+            type: WorkoutType.walking,
+            subtitle: 'Steps and outdoor route',
             color: AppTheme.green,
+            onTap: _open,
           ),
-          const WorkoutCategory(
-            icon: Icons.directions_run_rounded,
-            title: 'Running',
-            subtitle: 'Track distance and pace',
+          _Category(
+            type: WorkoutType.running,
+            subtitle: 'Distance, pace, and route',
             color: AppTheme.orange,
+            onTap: _open,
           ),
-          const WorkoutCategory(
-            icon: Icons.fitness_center_rounded,
-            title: 'Strength training',
-            subtitle: 'Build strength and endurance',
+          _Category(
+            type: WorkoutType.strength,
+            subtitle: 'Timed strength session',
             color: AppTheme.purple,
+            onTap: _open,
           ),
-          const WorkoutCategory(
-            icon: Icons.directions_bike_rounded,
-            title: 'Cycling',
-            subtitle: 'Track your cycling sessions',
+          _Category(
+            type: WorkoutType.cycling,
+            subtitle: 'Cycling distance and route',
             color: AppTheme.primary,
+            onTap: _open,
           ),
-
           const SizedBox(height: 25),
           sectionTitle(context, 'Recent workouts', 'HISTORY'),
           const SizedBox(height: 14),
-          const ActivityTile(
-            icon: Icons.directions_walk_rounded,
-            title: 'Morning walk',
-            subtitle: 'Today • 7:30 AM',
-            value: '2.4 km',
-            color: AppTheme.green,
-          ),
-          const ActivityTile(
-            icon: Icons.fitness_center_rounded,
-            title: 'Strength training',
-            subtitle: 'Yesterday • 6:00 PM',
-            value: '35 min',
-            color: AppTheme.purple,
+          Obx(
+            () => controller.workoutHistory.isEmpty
+                ? const Text(
+                    'Your completed workouts will appear here.',
+                    style: TextStyle(color: Colors.grey),
+                  )
+                : Column(
+                    children: controller.workoutHistory
+                        .take(5)
+                        .map(
+                          (record) => ActivityTile(
+                            icon: record.type.icon,
+                            title: record.type.label,
+                            subtitle: '${record.duration.inMinutes} min',
+                            value: '${record.distanceKm.toStringAsFixed(2)} km',
+                            color: AppTheme.primary,
+                          ),
+                        )
+                        .toList(),
+                  ),
           ),
         ],
       ),
@@ -119,6 +120,62 @@ class WorkoutsScreen extends StatelessWidget {
   }
 }
 
-// --------------------------------------------------
-// PROFILE SCREEN
-// --------------------------------------------------
+class _Category extends StatelessWidget {
+  final WorkoutType type;
+  final String subtitle;
+  final Color color;
+  final ValueChanged<WorkoutType> onTap;
+  const _Category({
+    required this.type,
+    required this.subtitle,
+    required this.color,
+    required this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: () => onTap(type),
+    borderRadius: BorderRadius.circular(18),
+    child: Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .13),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(type.icon, color: color, size: 23),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  type.label,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: Colors.grey, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          const Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 15,
+            color: Colors.grey,
+          ),
+        ],
+      ),
+    ),
+  );
+}
